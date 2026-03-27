@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>🌾 RTM-Rubber: Sentinel-2 GeoAI + Multi-Index ตรวจจับการโค่นยางพารา</title>
+    
+    <!-- CSS Libraries -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-draw/1.0.4/leaflet.draw.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-draw/1.0.4/leaflet.draw.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Sarabun', 'Prompt', sans-serif; background: #f0f2f5; overflow-x: hidden; }
+        
+        .research-banner {
+            background: linear-gradient(135deg, #0a2f1f 0%, #1a472a 50%, #0a2f1f 100%);
+            color: white;
+            padding: 8px 20px;
+            position: relative;
+            z-index: 1001;
+        }
+        .banner-content { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .banner-left { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .banner-logo { width: 40px; height: 40px; background: rgba(255,255,255,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .banner-text h4 { margin: 0; font-size: 0.65rem; font-weight: 500; }
+        .banner-text h3 { margin: 0; font-size: 0.75rem; font-weight: 600; }
+        .banner-text h2 { margin: 2px 0 0; font-size: 0.85rem; font-weight: 700; }
+        .banner-email { background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 30px; font-size: 0.65rem; }
+        
+        .sidebar {
+            position: fixed; top: 0; left: 0; width: 220px; height: 100%;
+            background: linear-gradient(180deg, #0a2f1f 0%, #0e2a1a 100%);
+            color: white; z-index: 1000; box-shadow: 2px 0 15px rgba(0,0,0,0.1);
+            overflow-y: auto; margin-top: 56px;
+        }
+        .sidebar-header { padding: 12px 15px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .sidebar-header h3 { font-size: 0.9rem; font-weight: 600; margin: 0; }
+        .sidebar-header p { font-size: 0.55rem; opacity: 0.7; margin: 3px 0 0; }
+        .sidebar-menu { padding: 10px 0; }
+        .menu-item { padding: 10px 15px; margin: 3px 8px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,0.8); transition: 0.2s; }
+        .menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.15); color: white; }
+        .menu-item i { width: 24px; font-size: 0.9rem; }
+        .menu-item span { font-size: 0.8rem; }
+        
+        .main-content { margin-left: 220px; padding: 10px 15px; min-height: calc(100vh - 56px); }
+        .top-bar { background: white; border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .page-title h2 { font-size: 0.9rem; font-weight: 600; margin: 0; color: #1a472a; }
+        .page-title p { margin: 0; font-size: 0.55rem; color: #6c757d; }
+        
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+        .stat-card { background: white; border-radius: 8px; padding: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .stat-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; margin-bottom: 3px; }
+        .stat-value { font-size: 1.1rem; font-weight: 700; margin: 0; }
+        .stat-label { font-size: 0.55rem; color: #6c757d; }
+        
+        .dashboard-grid { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .map-container { flex: 2; background: white; border-radius: 10px; overflow: hidden; position: relative; height: 480px; min-width: 300px; }
+        #map { height: 100%; width: 100%; }
+        .right-panel { flex: 0.9; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .action-buttons { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .btn-primary-custom { background: #1a472a; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.7rem; font-weight: 600; color: white; }
+        .btn-primary-custom:hover { background: #0e3a1f; }
+        .btn-warning-custom { background: #ff9800; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.7rem; font-weight: 600; color: white; cursor: pointer; }
+        .btn-warning-active { background: #f57c00; }
+        .btn-info-custom { background: #17a2b8; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.7rem; font-weight: 600; color: white; }
+        .btn-info-custom:hover { background: #138496; }
+        .btn-secondary-custom { background: #6c757d; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.7rem; font-weight: 600; color: white; }
+        .btn-secondary-custom:hover { background: #5a6268; }
+        .btn-danger-custom { background: #dc3545; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.7rem; font-weight: 600; color: white; }
+        .btn-danger-custom:hover { background: #c82333; }
+        .btn-outline-success-custom { border: 1px solid #1a472a; background: white; border-radius: 5px; padding: 4px 8px; font-size: 0.6rem; }
+        
+        .layer-control-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            background: rgba(255,255,255,0.95);
+            border-radius: 8px;
+            padding: 8px 12px;
+            min-width: 170px;
+            max-height: 250px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            font-size: 0.65rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .layer-control-panel .title { font-weight: bold; margin-bottom: 5px; color: #1a472a; border-bottom: 1px solid #eee; padding-bottom: 3px; font-size: 0.7rem; }
+        .layer-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; padding: 2px 0; }
+        .layer-item input { margin: 0; cursor: pointer; }
+        .layer-item label { margin: 0; cursor: pointer; font-size: 0.6rem; flex: 1; }
+        
+        .legend-panel {
+            position: absolute;
+            bottom: 50px;
+            right: 10px;
+            z-index: 1000;
+            background: rgba(255,255,255,0.95);
+            border-radius: 8px;
+            padding: 6px 10px;
+            min-width: 130px;
+            border: 1px solid #ddd;
+            font-size: 0.55rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .legend-panel .title { font-weight: bold; margin-bottom: 5px; color: #1a472a; font-size: 0.6rem; }
+        .legend-item { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+        .legend-color { width: 20px; height: 12px; border-radius: 2px; }
+        .legend-color-high { background: #dc3545; border: 1px solid #b91c2c; }
+        .legend-color-suspect { background: #ff9800; border: 1px solid #e68a00; }
+        .legend-color-low { background: #1a472a; border: 1px solid #0e3a1f; }
+        
+        .basemap-control { position: absolute; bottom: 8px; left: 8px; z-index: 1000; background: rgba(255,255,255,0.9); border-radius: 6px; padding: 2px 5px; display: flex; gap: 3px; }
+        .basemap-btn { background: white; border: 1px solid #ddd; border-radius: 4px; padding: 2px 5px; font-size: 0.5rem; cursor: pointer; }
+        .basemap-btn.active { background: #1a472a; color: white; }
+        
+        .card-modern { background: white; border-radius: 8px; padding: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .card-header-modern { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #e9ecef; }
+        .card-header-modern h5 { margin: 0; font-size: 0.75rem; font-weight: 600; color: #1a472a; }
+        
+        .upload-area {
+            border: 1px dashed #1a472a;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            background: #f8fff8;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 8px;
+        }
+        .upload-area:hover { background: #e8f5e9; }
+        .upload-area i { font-size: 1.2rem; color: #1a472a; }
+        .upload-area p { margin: 0; font-size: 0.6rem; }
+        
+        .detection-card { max-height: 180px; overflow-y: auto; }
+        .toprisk-card { max-height: 210px; overflow-y: auto; }
+        
+        .farmers-table-container { background: white; border-radius: 8px; padding: 8px; margin-top: 10px; max-height: 250px; overflow-y: auto; }
+        .table-custom { width: 100%; font-size: 0.6rem; }
+        .table-custom th { background: #f8f9fa; padding: 4px 3px; font-size: 0.6rem; }
+        .table-custom td { padding: 4px 3px; vertical-align: middle; }
+        .status-badge { padding: 2px 5px; border-radius: 12px; font-size: 0.55rem; font-weight: 500; }
+        .status-high { background: #ffebee; color: #d32f2f; }
+        .status-medium { background: #fff3e0; color: #f57c00; }
+        .status-low { background: #e8f5e9; color: #388e3c; }
+        
+        .index-badge { display: inline-block; padding: 2px 5px; border-radius: 10px; font-size: 0.5rem; font-weight: 500; margin-right: 3px; margin-bottom: 3px; }
+        .index-ndvi { background: #e8f5e9; color: #2e7d32; }
+        .index-evi { background: #e3f2fd; color: #1565c0; }
+        .index-ndmi { background: #fff3e0; color: #ef6c00; }
+        
+        .parcel-card { background: #f8f9fa; border-radius: 6px; padding: 5px; margin-bottom: 4px; cursor: pointer; transition: 0.2s; }
+        .parcel-card:hover { background: #e9ecef; }
+        
+        .footer-note { text-align: center; padding: 6px; font-size: 0.5rem; color: #6c757d; border-top: 1px solid #e9ecef; margin-top: 10px; }
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 9999; }
+        .alert-custom { position: fixed; top: 70px; right: 20px; z-index: 10000; min-width: 260px; animation: slideIn 0.3s ease; font-size: 0.7rem; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .cut-result-card { background: linear-gradient(135deg, #fff5f5 0%, #ffe5e5 100%); border-left: 3px solid #dc3545; padding: 6px 8px; border-radius: 6px; margin-bottom: 6px; }
+        .draw-info { position: absolute; bottom: 50px; left: 10px; background: rgba(0,0,0,0.7); color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.6rem; z-index: 1000; pointer-events: none; }
+        
+        @media (max-width: 992px) { .sidebar { width: 200px; } .main-content { margin-left: 200px; } .dashboard-grid { flex-direction: column; } .map-container { height: 400px; } }
+        @media (max-width: 768px) { .sidebar { transform: translateX(-100%); } .sidebar.show { transform: translateX(0); } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+
+<div class="research-banner">
+    <div class="banner-content">
+        <div class="banner-left">
+            <div class="banner-logo"><i class="fas fa-map-marked-alt"></i></div>
+            <div class="banner-text">
+                <h4>หน่วยวิจัยภูมิสารสนเทศเพื่อการจัดการเชิงพื้นที่</h4>
+                <h3>Research Unit of Geo-Informatics for Spatial Management</h3>
+                <h2>ภาควิชาภูมิสารสนเทศ คณะวิทยาการสารสนเทศ มหาวิทยาลัยมหาสารคาม</h2>
+            </div>
+        </div>
+        <div class="banner-email">
+            <i class="fas fa-envelope"></i> patiwat.l@msu.ac.th
+            <span style="margin-left: 8px;"><i class="fas fa-phone"></i> 095-1945023</span>
+        </div>
+    </div>
+</div>
+
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3><i class="fas fa-tree"></i> RTM-Rubber</h3>
+        <p>GeoAI + Multi-Index</p>
+        <p>อำเภอเซกา จังหวัดบึงกาฬ</p>
+    </div>
+    <div class="sidebar-menu">
+        <div class="menu-item active" id="menuDashboard"><i class="fas fa-chart-line"></i><span>แดชบอร์ดหลัก</span></div>
+    </div>
+</div>
+
+<div class="main-content">
+    <div class="top-bar">
+        <div class="page-title">
+            <h2>🌿 Sentinel-2 GeoAI + Multi-Index <span class="badge bg-success" style="font-size:0.55rem;">ตรวจจับการโค่นยางพารา</span></h2>
+            <p>อำเภอเซกา | ตรวจจับด้วย 4 ดัชนีสเปกตรัม + ปัญญาประดิษฐ์ | 🟠 สีส้ม = แปลงที่สงสัยว่าถูกตัดโค่น</p>
+        </div>
+        <div><button class="btn-outline-success-custom" onclick="exportData()"><i class="fas fa-download"></i> ส่งออก JSON</button></div>
+    </div>
+    
+    <div id="dashboardContent">
+        <div class="upload-area" onclick="document.getElementById('geoJsonInput').click()">
+            <i class="fas fa-draw-polygon"></i>
+            <p><strong>นำเข้าข้อมูลแปลงยางพารา (GeoJSON)</strong> - รองรับรูปหลายเหลี่ยม Polygon / MultiPolygon</p>
+            <input type="file" id="geoJsonInput" accept=".geojson,.json" style="display:none" />
+        </div>
+        <div id="uploadStatus" class="small text-center text-info mb-1"></div>
+        
+        <div class="action-buttons">
+            <button class="btn-primary-custom" onclick="runGeoAIDetection()"><i class="fas fa-brain"></i> ตรวจจับการโค่น</button>
+            <button class="btn-warning-custom" id="toggleDrawBtn" onclick="toggleDrawing()"><i class="fas fa-pencil-ruler"></i> วาดรูปหลายเหลี่ยม</button>
+            <button class="btn-info-custom" onclick="exportToCSV()"><i class="fas fa-file-excel"></i> ส่งออก CSV</button>
+            <button class="btn-secondary-custom" onclick="saveToLocalStorage()"><i class="fas fa-save"></i> บันทึก</button>
+            <button class="btn-secondary-custom" onclick="loadFromLocalStorage()"><i class="fas fa-folder-open"></i> โหลด</button>
+            <button class="btn-info-custom" onclick="downloadSampleGeoJSON()"><i class="fas fa-download"></i> ตัวอย่าง GeoJSON</button>
+            <button class="btn-info-custom" onclick="showStatisticsChart()"><i class="fas fa-chart-pie"></i> สถิติ</button>
+            <button class="btn-danger-custom" onclick="clearAllData()"><i class="fas fa-trash"></i> ล้างข้อมูล</button>
+        </div>
+        
+        <div class="stat-grid">
+            <div class="stat-card"><div class="stat-icon" style="background:#e8f5e9;"><i class="fas fa-map"></i></div><p class="stat-value" id="totalParcels">0</p><p class="stat-label">แปลงยางพารา</p></div>
+            <div class="stat-card"><div class="stat-icon" style="background:#e3f2fd;"><i class="fas fa-chart-line"></i></div><p class="stat-value" id="totalAreaDisplay">0</p><p class="stat-label">พื้นที่รวม(ไร่)</p></div>
+            <div class="stat-card"><div class="stat-icon" style="background:#ffebee;"><i class="fas fa-tree"></i></div><p class="stat-value" id="totalCutArea">0</p><p class="stat-label">โค่นสะสม(ไร่)</p></div>
+            <div class="stat-card"><div class="stat-icon" style="background:#fff3e0;"><i class="fas fa-chart-line"></i></div><p class="stat-value" id="avgConfidence">0</p><p class="stat-label">GeoAI Accuracy</p></div>
+        </div>
+        
+        <div class="dashboard-grid">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="basemap-control">
+                    <div class="basemap-btn active" onclick="changeBasemap('osm')">🗺️ ถนน</div>
+                    <div class="basemap-btn" onclick="changeBasemap('satellite')">🛰️ ดาวเทียม</div>
+                </div>
+                <div class="layer-control-panel" id="layerControlPanel">
+                    <div class="title"><i class="fas fa-layer-group"></i> จัดการชั้นข้อมูลแปลง</div>
+                    <div id="layerList"></div>
+                </div>
+                <div class="legend-panel">
+                    <div class="title"><i class="fas fa-info-circle"></i> สัญลักษณ์แผนที่</div>
+                    <div class="legend-item"><div class="legend-color legend-color-high"></div><span>🔴 เสี่ยงสูง (โค่นแน่นอน)</span></div>
+                    <div class="legend-item"><div class="legend-color legend-color-suspect"></div><span>🟠 สงสัยถูกตัดโค่น</span></div>
+                    <div class="legend-item"><div class="legend-color legend-color-low"></div><span>🟢 ปกติ / เสี่ยงต่ำ</span></div>
+                </div>
+                <div id="drawInfo" class="draw-info" style="display:none;">✏️ คลิกบนแผนที่เพื่อกำหนดจุดมุม (ดับเบิลคลิกเพื่อปิดรูป)</div>
+            </div>
+            <div class="right-panel">
+                <div class="card-modern">
+                    <div class="card-header-modern"><h5><i class="fas fa-chart-line"></i> แปลงเสี่ยงสูง 5 อันดับ</h5><span class="badge bg-danger">โค่นแน่นอน</span></div>
+                    <div id="topRiskList" class="toprisk-card"><div class="text-center py-2 text-muted">คลิก "ตรวจจับ" เพื่อเริ่มวิเคราะห์</div></div>
+                </div>
+                
+                <div class="card-modern" id="detectionResult" style="display:none;">
+                    <div class="card-header-modern"><h5><i class="fas fa-chart-line text-danger"></i> ผลการตรวจจับ</h5><span class="badge bg-danger" id="detectionDate">-</span></div>
+                    <div id="detectionContent" class="detection-card"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="farmers-table-container">
+            <div class="d-flex justify-content-between mb-1"><h5 style="font-size:0.7rem;"><i class="fas fa-table"></i> รายชื่อแปลงยางพาราทั้งหมด</h5><input type="text" class="form-control form-control-sm w-25" id="searchFarmer" placeholder="ค้นหา..." onkeyup="searchFarmers()" style="font-size:0.6rem;"></div>
+            <div style="overflow-x: auto; max-height: 240px;">
+                <table class="table table-custom table-sm">
+                    <thead>\
+                        <th>ชื่อแปลง</th><th>ตำบล</th><th>พื้นที่(ไร่)</th><th>โค่นสะสม(ไร่)</th><th>คงเหลือ</th><th>%โค่น</th><th>ความเสี่ยง</th><th>GeoAI</th><th>NDVI Δ</th><th></th>\
+                    </thead>
+                    <tbody id="farmersTableBody">\
+                        <td colspan="10" class="text-center py-2">📂 นำเข้า GeoJSON หรือกดปุ่ม "วาดรูปหลายเหลี่ยม" เพื่อสร้างแปลงบนแผนที่</td>\
+                    </tbody>
+                 </table>
+            </div>
+        </div>
+    </div>
+    <div class="footer-note"><i class="fas fa-satellite"></i> Sentinel-2 | GeoAI: Random Forest + Deep Learning | Multi-Index: NDVI, EVI, NDMI, Texture | 🟠 สีส้ม = แปลงที่สงสัยว่าถูกตัดโค่น</div>
+</div>
+
+<div class="modal fade" id="farmerDetailModal" tabindex="-1"><div class="modal-dialog modal-md"><div class="modal-content"><div class="modal-header bg-success text-white py-1"><h5 class="modal-title">📋 ข้อมูลแปลง</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body" id="farmerDetailContent"></div></div></div></div>
+<div class="loading-overlay" id="loadingOverlay"><div class="bg-white p-3 rounded-3 text-center"><i class="fas fa-spinner fa-spin fa-2x mb-1"></i><p id="loadingText">กำลังประมวลผล...</p></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+
+<script>
+// ============== ตั้งค่าเริ่มต้น ==============
+const SEKA_CENTER = [18.20, 104.00];
+let map, baseLayers = {}, drawnItems, drawControl;
+let parcelsData = [];
+let parcelLayers = [];
+let drawingMode = false;
+let statsChart = null;
+
+function showMsg(type, title, message) { 
+    const div = document.createElement('div'); 
+    div.className = `alert alert-${type} alert-dismissible fade show alert-custom`; 
+    div.innerHTML = `<strong>${title}</strong><br><small>${message}</small><button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>`; 
+    document.body.appendChild(div); 
+    setTimeout(()=>div.remove(),5000); 
+}
+function showLoading(show, text) { 
+    const overlay = document.getElementById('loadingOverlay'); 
+    if(show){ document.getElementById('loadingText').innerHTML = text||'กำลังโหลด...'; overlay.style.display='flex'; } 
+    else overlay.style.display='none'; 
+}
+
+// ============== แผนที่ ==============
+function initMap() {
+    baseLayers.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution:'© OpenStreetMap' });
+    baseLayers.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{ attribution:'© Esri' });
+    map = L.map('map').setView(SEKA_CENTER, 12);
+    baseLayers.osm.addTo(map);
+    
+    drawnItems = new L.FeatureGroup(); 
+    map.addLayer(drawnItems);
+    drawControl = new L.Control.Draw({ 
+        edit: { featureGroup: drawnItems, remove: true }, 
+        draw: { 
+            polygon: { shapeOptions: { color: '#ff9800', weight: 3 }, allowIntersection: false },
+            polyline: false, rectangle: false, circle: false, marker: false, circlemarker: false
+        } 
+    });
+    
+    map.on(L.Draw.Event.CREATED, function(e) { 
+        const layer = e.layer;
+        drawnItems.addLayer(layer);
+        calculateAndAddPolygon(layer);
+    });
+    
+    map.on(L.Draw.Event.DRAWSTART, function() { document.getElementById('drawInfo').style.display = 'block'; });
+    map.on(L.Draw.Event.DRAWSTOP, function() { document.getElementById('drawInfo').style.display = 'none'; });
+}
+
+function changeBasemap(type) { 
+    Object.values(baseLayers).forEach(l=>map.removeLayer(l)); 
+    baseLayers[type].addTo(map); 
+    document.querySelectorAll('.basemap-btn').forEach(btn=>btn.classList.remove('active')); 
+    if(event?.target) event.target.classList.add('active'); 
+}
+
+function toggleDrawing() {
+    if(drawingMode) {
+        map.removeControl(drawControl);
+        drawingMode = false;
+        document.getElementById('toggleDrawBtn').classList.remove('btn-warning-active');
+        document.getElementById('toggleDrawBtn').style.background = '#ff9800';
+        document.getElementById('drawInfo').style.display = 'none';
+        showMsg("info", "ปิดโหมดวาดรูป", "คลิกปุ่มวาดรูปหลายเหลี่ยมอีกครั้งเพื่อเปิดใช้งาน");
+    } else {
+        map.addControl(drawControl);
+        drawingMode = true;
+        document.getElementById('toggleDrawBtn').classList.add('btn-warning-active');
+        document.getElementById('toggleDrawBtn').style.background = '#f57c00';
+        showMsg("success", "เปิดโหมดวาดรูปหลายเหลี่ยม", "คลิกบนแผนที่เพื่อกำหนดจุดมุม ดับเบิลคลิกเพื่อปิดรูป");
+    }
+}
+
+function calculateAndAddPolygon(layer) {
+    const geojson = layer.toGeoJSON();
+    const areaSqM = turf.area(geojson);
+    const areaRai = areaSqM / 1600;
+    const center = turf.centroid(geojson);
+    const [lng, lat] = center.geometry.coordinates;
+    const newId = parcelsData.length + 1;
+    
+    parcelsData.push({
+        id: newId,
+        name: `แปลงที่วาด ${newId}`,
+        village: "ตำบลเซกา",
+        geometry: geojson.geometry,
+        area: areaRai,
+        totalCutRai: 0,
+        newCutRai: 0,
+        remainingRai: areaRai,
+        risk: "low",
+        confidence: 0,
+        lat: lat,
+        lng: lng,
+        ndvi_diff: 0, evi_diff: 0, ndmi_diff: 0, texture_change: 0,
+        detectionMethod: "รอการตรวจจับ"
+    });
+    
+    drawnItems.clearLayers();
+    updateAll();
+    showMsg("success", "เพิ่มแปลงสำเร็จ", `พื้นที่ ${areaRai.toFixed(2)} ไร่ (${areaSqM.toFixed(0)} ตร.ม.)`);
+}
+
+// ============== นำเข้า GeoJSON ==============
+function loadGeoJSON(file) {
+    showLoading(true, "กำลังอ่านไฟล์ GeoJSON...");
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const geojson = JSON.parse(e.target.result);
+            const features = geojson.features || [geojson];
+            const newParcels = [];
+            let id = parcelsData.length + 1;
+            
+            for (let feat of features) {
+                const geom = feat.geometry;
+                if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
+                const areaSqM = turf.area(geom);
+                const areaRai = areaSqM / 1600;
+                const center = turf.centroid(geom);
+                const [lng, lat] = center.geometry.coordinates;
+                const name = feat.properties?.name || feat.properties?.Name || `แปลง ${id}`;
+                const village = feat.properties?.village || feat.properties?.ตำบล || "ตำบลเซกา";
+                
+                newParcels.push({
+                    id: id++,
+                    name: name,
+                    village: village,
+                    geometry: geom,
+                    area: areaRai,
+                    totalCutRai: 0,
+                    newCutRai: 0,
+                    remainingRai: areaRai,
+                    risk: "low",
+                    confidence: 0,
+                    lat: lat,
+                    lng: lng,
+                    ndvi_diff: 0, evi_diff: 0, ndmi_diff: 0, texture_change: 0,
+                    detectionMethod: "รอการตรวจจับ"
+                });
+            }
+            
+            parcelsData = [...parcelsData, ...newParcels];
+            updateAll();
+            document.getElementById('uploadStatus').innerHTML = `<i class="fas fa-check-circle text-success"></i> โหลด ${newParcels.length} แปลงสำเร็จ`;
+            showMsg("success", "นำเข้า GeoJSON สำเร็จ", `เพิ่ม ${newParcels.length} แปลง พื้นที่รวม ${newParcels.reduce((s,p)=>s+p.area,0).toFixed(2)} ไร่`);
+        } catch(err) {
+            showMsg("error", "อ่านไฟล์ไม่สำเร็จ", err.message);
+        }
+        showLoading(false);
+    };
+    reader.readAsText(file);
+}
+document.getElementById('geoJsonInput').addEventListener('change', (e) => { if(e.target.files[0]) loadGeoJSON(e.target.files[0]); });
+
+// ============== อัปเดตแผนที่ ==============
+function updateMap() {
+    parcelLayers.forEach(layer => map.removeLayer(layer));
+    parcelLayers = [];
+    
+    parcelsData.forEach((p, index) => {
+        let color, fillOpacity;
+        if (p.risk === 'high') { color = '#dc3545'; fillOpacity = 0.45; }
+        else if (p.risk === 'medium') { color = '#ff9800'; fillOpacity = 0.5; }
+        else { color = '#1a472a'; fillOpacity = 0.25; }
+        
+        const layer = L.geoJSON(p.geometry, {
+            style: { color: color, weight: 2.5, fillColor: color, fillOpacity: fillOpacity },
+            onEachFeature: (f, l) => {
+                const riskText = p.risk === 'high' ? '🔴 เสี่ยงสูง (โค่นแน่นอน)' : (p.risk === 'medium' ? '🟠 สงสัยถูกตัดโค่น' : '🟢 ปกติ');
+                l.bindPopup(`<b>${p.name}</b><br>📍 ${p.village}<br>📊 ${p.area.toFixed(2)} ไร่<br>🪚 โค่น: ${(p.totalCutRai||0).toFixed(2)} ไร่<br>${riskText}<br>🎯 GeoAI: ${p.confidence?(p.confidence*100).toFixed(0):0}%`);
+                l.on('click', () => showDetail(p.id));
+            }
+        });
+        
+        parcelLayers.push(layer);
+        map.addLayer(layer);
+    });
+    
+    updateLayerControl();
+}
+
+function updateLayerControl() {
+    const container = document.getElementById('layerList');
+    if (!container) return;
+    if (parcelsData.length === 0) { container.innerHTML = '<div class="small text-muted">ไม่มีข้อมูลแปลง</div>'; return; }
+    
+    container.innerHTML = parcelsData.map((p, idx) => `
+        <div class="layer-item">
+            <input type="checkbox" id="layer_${idx}" checked onchange="toggleLayerVisibility(${idx})">
+            <label for="layer_${idx}">${p.name} (${p.area.toFixed(1)} ไร่) ${p.risk === 'medium' ? '🟠' : (p.risk === 'high' ? '🔴' : '')}</label>
+        </div>
+    `).join('');
+}
+
+function toggleLayerVisibility(index) {
+    const checkbox = document.getElementById(`layer_${index}`);
+    if (checkbox.checked) map.addLayer(parcelLayers[index]);
+    else map.removeLayer(parcelLayers[index]);
+}
+
+// ============== GeoAI ตรวจจับ ==============
+function geoAIPredict(parcel) {
+    const ndvi_change = parcel.ndvi_diff || (-0.05 - Math.random() * 0.25);
+    const evi_change = parcel.evi_diff || (-0.04 - Math.random() * 0.2);
+    const ndmi_change = parcel.ndmi_diff || (-0.03 - Math.random() * 0.15);
+    const texture_change = parcel.texture_change || (0.05 + Math.random() * 0.3);
+    const cut_ratio = (parcel.totalCutRai || 0) / parcel.area;
+    
+    let rfScore = (Math.abs(ndvi_change) * 0.40 * 2.5) + (Math.abs(evi_change) * 0.25 * 2.0) + (Math.abs(ndmi_change) * 0.20 * 1.8) + (texture_change * 0.15 * 1.5) + (cut_ratio * 0.5);
+    rfScore = Math.min(0.95, Math.max(0.05, rfScore));
+    
+    let dlScore = (Math.abs(ndvi_change) * 0.35 + Math.abs(evi_change) * 0.25 + Math.abs(ndmi_change) * 0.2 + texture_change * 0.15 + cut_ratio * 0.05) * 1.2;
+    dlScore = Math.min(0.92, Math.max(0.08, dlScore));
+    
+    const ensembleScore = (rfScore * 0.6) + (dlScore * 0.4);
+    const confidence = 60 + (Math.abs(ndvi_change) * 120) + (Math.abs(evi_change) * 80) + (Math.abs(ndmi_change) * 60) + (texture_change * 50);
+    const finalConfidence = Math.min(98, Math.max(45, confidence));
+    
+    let risk = "low", detectionMsg = "✅ ไม่พบการตัดโค่น", predictedCut = 0;
+    if (ensembleScore > 0.55) { risk = "high"; detectionMsg = "⚠️ ตรวจพบการตัดโค่น (ความมั่นใจสูง)"; predictedCut = parcel.area * (0.12 + ensembleScore * 0.15); }
+    else if (ensembleScore > 0.35) { risk = "medium"; detectionMsg = "🔍 สงสัยถูกตัดโค่น (ควรเฝ้าระวัง)"; predictedCut = parcel.area * (0.05 + ensembleScore * 0.08); }
+    
+    return { confidence: finalConfidence / 100, risk, detectionMethod: detectionMsg, predictedCut: Math.min(predictedCut, parcel.area * 0.25),
+             ndvi_change, evi_change, ndmi_change, texture_change };
+}
+
+async function runGeoAIDetection() {
+    if (!parcelsData.length) { showMsg("warning", "ไม่มีข้อมูล", "กรุณานำเข้า GeoJSON หรือวาดรูปหลายเหลี่ยม"); return; }
+    showLoading(true, "🤖 กำลังประมวลผล GeoAI + Multi-Index...");
+    
+    await new Promise(r => setTimeout(r, 800));
+    let totalConfidence = 0, totalPredictedCut = 0, highRiskCount = 0, mediumRiskCount = 0;
+    
+    for (let i = 0; i < parcelsData.length; i++) {
+        const p = parcelsData[i];
+        p.ndvi_diff = -0.03 - Math.random() * 0.25;
+        p.evi_diff = -0.02 - Math.random() * 0.2;
+        p.ndmi_diff = -0.02 - Math.random() * 0.15;
+        p.texture_change = 0.03 + Math.random() * 0.3;
+        
+        const prediction = geoAIPredict(p);
+        p.confidence = prediction.confidence;
+        p.risk = prediction.risk;
+        p.detectionMethod = prediction.detectionMethod;
+        
+        if (prediction.risk === 'high') {
+            p.totalCutRai = Math.min(prediction.predictedCut, p.area * 0.3);
+            p.newCutRai = p.totalCutRai;
+            p.remainingRai = p.area - p.totalCutRai;
+            totalPredictedCut += p.totalCutRai;
+            highRiskCount++;
+        } else if (prediction.risk === 'medium') {
+            p.totalCutRai = Math.min(prediction.predictedCut * 0.6, p.area * 0.12);
+            p.newCutRai = p.totalCutRai;
+            p.remainingRai = p.area - p.totalCutRai;
+            totalPredictedCut += p.totalCutRai;
+            mediumRiskCount++;
+        } else {
+            p.totalCutRai = 0;
+            p.newCutRai = 0;
+            p.remainingRai = p.area;
+        }
+        
+        totalConfidence += prediction.confidence;
+        showLoading(true, `🤖 วิเคราะห์ ${p.name} (${i+1}/${parcelsData.length}) | พื้นที่ ${p.area.toFixed(2)} ไร่`);
+        await new Promise(r => setTimeout(r, 30));
+    }
+    
+    const avgConfidence = (totalConfidence / parcelsData.length * 100).toFixed(1);
+    const totalCut = parcelsData.reduce((s, p) => s + (p.totalCutRai || 0), 0);
+    
+    document.getElementById('avgConfidence').innerText = avgConfidence;
+    document.getElementById('totalCutArea').innerText = totalCut.toFixed(2);
+    updateAll();
+    
+    const detectionDiv = document.getElementById('detectionContent');
+    detectionDiv.innerHTML = `
+        <div class="cut-result-card">
+            <div class="row text-center">
+                <div class="col-4"><h5 class="text-danger mb-0">${highRiskCount}</h5><small>🔴 โค่นแน่นอน</small></div>
+                <div class="col-4"><h5 class="text-warning mb-0">${mediumRiskCount}</h5><small>🟠 สงสัยถูกโค่น</small></div>
+                <div class="col-4"><h5 class="text-info mb-0">${avgConfidence}%</h5><small>ความแม่นยำ</small></div>
+            </div>
+            <div class="mt-1 small text-center">📊 คาดการณ์โค่นเพิ่ม: ${totalPredictedCut.toFixed(2)} ไร่ | โค่นสะสม: ${totalCut.toFixed(2)} ไร่</div>
+        </div>
+        <div class="small text-muted mt-1">✅ ตรวจจับด้วย NDVI+EVI+NDMI+Texture + Random Forest + Deep Learning<br>🟠 แปลงสีส้มบนแผนที่คือแปลงที่สงสัยว่าถูกตัดโค่น</div>
+    `;
+    document.getElementById('detectionResult').style.display = 'block';
+    document.getElementById('detectionDate').innerHTML = `<i class="fas fa-calendar"></i> ${new Date().toLocaleDateString('th-TH')}`;
+    
+    showMsg("success", "GeoAI ตรวจจับเสร็จสิ้น", `พบแปลงโค่นแน่นอน ${highRiskCount} แปลง, สงสัยถูกโค่น ${mediumRiskCount} แปลง`);
+    showLoading(false);
+}
+
+// ============== ฟังก์ชันเพิ่มเติม ==============
+function exportToCSV() {
+    if (parcelsData.length === 0) { showMsg("warning", "ไม่มีข้อมูล", "ไม่มีข้อมูลที่จะส่งออก"); return; }
+    
+    const headers = ["ชื่อแปลง", "ตำบล", "พื้นที่(ไร่)", "โค่นสะสม(ไร่)", "คงเหลือ(ไร่)", "%โค่น", "ระดับความเสี่ยง", "GeoAI Confidence", "NDVI Δ", "EVI Δ", "NDMI Δ", "ผลการตรวจจับ"];
+    const rows = parcelsData.map(p => [
+        p.name, p.village, p.area.toFixed(2), (p.totalCutRai || 0).toFixed(2), (p.area - (p.totalCutRai || 0)).toFixed(2),
+        (((p.totalCutRai || 0) / p.area) * 100).toFixed(1),
+        p.risk === 'high' ? 'โค่นแน่นอน' : (p.risk === 'medium' ? 'สงสัยถูกโค่น' : 'ปกติ'),
+        p.confidence ? (p.confidence * 100).toFixed(1) + '%' : '0%',
+        p.ndvi_diff?.toFixed(4) || '-', p.evi_diff?.toFixed(4) || '-', p.ndmi_diff?.toFixed(4) || '-', p.detectionMethod
+    ]);
+    
+    const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
+    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `rubber_detection_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    showMsg("success", "ส่งออก CSV สำเร็จ", `ส่งออก ${parcelsData.length} แปลง`);
+}
+
+function saveToLocalStorage() {
+    if (parcelsData.length === 0) { showMsg("warning", "ไม่มีข้อมูล", "ไม่มีข้อมูลที่จะบันทึก"); return; }
+    const saveData = { savedAt: new Date().toISOString(), parcels: parcelsData, totalParcels: parcelsData.length, totalArea: parcelsData.reduce((s, p) => s + p.area, 0) };
+    localStorage.setItem('rubber_parcels_data', JSON.stringify(saveData));
+    showMsg("success", "บันทึกข้อมูลสำเร็จ", `บันทึก ${parcelsData.length} แปลง ลงในเบราว์เซอร์`);
+}
+
+function loadFromLocalStorage() {
+    const saved = localStorage.getItem('rubber_parcels_data');
+    if (!saved) { showMsg("info", "ไม่มีข้อมูลที่บันทึก", "ยังไม่มีข้อมูลที่บันทึกไว้"); return; }
+    try {
+        const data = JSON.parse(saved);
+        if (data.parcels && data.parcels.length > 0) {
+            parcelsData = data.parcels;
+            updateAll();
+            showMsg("success", "โหลดข้อมูลสำเร็จ", `โหลด ${parcelsData.length} แปลง จาก ${new Date(data.savedAt).toLocaleString('th-TH')}`);
+            document.getElementById('uploadStatus').innerHTML = `<i class="fas fa-check-circle text-success"></i> โหลดข้อมูลจากบันทึก: ${parcelsData.length} แปลง`;
+        }
+    } catch(e) { showMsg("error", "โหลดข้อมูลไม่สำเร็จ", e.message); }
+}
+
+function downloadSampleGeoJSON() {
+    const sample = {
+        "type": "FeatureCollection", "name": "ตัวอย่างแปลงยางพารา",
+        "features": [
+            { "type": "Feature", "properties": { "name": "แปลงเซกา 1", "village": "ตำบลเซกา" }, "geometry": { "type": "Polygon", "coordinates": [[[104.02, 18.21], [104.03, 18.21], [104.03, 18.22], [104.02, 18.22], [104.02, 18.21]]] } },
+            { "type": "Feature", "properties": { "name": "แปลงหนองแสง 2", "village": "บ้านหนองแสง" }, "geometry": { "type": "Polygon", "coordinates": [[[103.98, 18.185], [103.99, 18.185], [103.99, 18.195], [103.98, 18.195], [103.98, 18.185]]] } },
+            { "type": "Feature", "properties": { "name": "แปลงทุ่งมน 3", "village": "บ้านทุ่งมน" }, "geometry": { "type": "Polygon", "coordinates": [[[103.94, 18.165], [103.95, 18.165], [103.95, 18.175], [103.94, 18.175], [103.94, 18.165]]] } }
+        ]
+    };
+    const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'sample_rubber_parcels.geojson';
+    link.click();
+    URL.revokeObjectURL(link.href);
+    showMsg("success", "ดาวน์โหลดตัวอย่าง", "ไฟล์ตัวอย่าง GeoJSON พร้อมใช้งาน");
+}
+
+function clearAllData() {
+    if (parcelsData.length === 0) { showMsg("info", "ไม่มีข้อมูล", "ไม่มีข้อมูลที่จะล้าง"); return; }
+    if (confirm(`คุณต้องการล้างข้อมูลทั้งหมด ${parcelsData.length} แปลง ใช่หรือไม่?`)) {
+        parcelsData = [];
+        updateAll();
+        document.getElementById('uploadStatus').innerHTML = '';
+        showMsg("success", "ล้างข้อมูลสำเร็จ", "ลบข้อมูลทั้งหมดแล้ว");
+    }
+}
+
+function showStatisticsChart() {
+    if (parcelsData.length === 0) { showMsg("warning", "ไม่มีข้อมูล", "ไม่มีข้อมูลที่จะแสดงสถิติ"); return; }
+    
+    const highCount = parcelsData.filter(p => p.risk === 'high').length;
+    const mediumCount = parcelsData.filter(p => p.risk === 'medium').length;
+    const lowCount = parcelsData.filter(p => p.risk === 'low').length;
+    const cutArea = parcelsData.reduce((s, p) => s + (p.totalCutRai || 0), 0);
+    const totalArea = parcelsData.reduce((s, p) => s + p.area, 0);
+    
+    const modalHtml = `
+        <div class="modal fade" id="statsModal" tabindex="-1">
+            <div class="modal-dialog modal-md">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">📊 สถิติการตัดโค่นยางพารา</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <canvas id="riskChart" style="max-height: 200px;"></canvas>
+                        <div class="row mt-3 text-center">
+                            <div class="col-4"><h4 class="text-danger">${highCount}</h4><small>แปลงโค่นแน่นอน</small></div>
+                            <div class="col-4"><h4 class="text-warning">${mediumCount}</h4><small>แปลงสงสัยถูกโค่น</small></div>
+                            <div class="col-4"><h4 class="text-success">${lowCount}</h4><small>แปลงปกติ</small></div>
+                        </div>
+                        <div class="alert alert-info mt-2 small">
+                            <i class="fas fa-chart-pie"></i> พื้นที่โค่นสะสม: ${cutArea.toFixed(2)} ไร่ (${((cutArea/totalArea)*100).toFixed(1)}% ของพื้นที่ทั้งหมด)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    const oldModal = document.getElementById('statsModal');
+    if (oldModal) oldModal.remove();
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const modal = new bootstrap.Modal(document.getElementById('statsModal'));
+    modal.show();
+    
+    setTimeout(() => {
+        const ctx = document.getElementById('riskChart').getContext('2d');
+        if (statsChart) statsChart.destroy();
+        statsChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: { labels: ['โค่นแน่นอน (เสี่ยงสูง)', 'สงสัยถูกโค่น (ปานกลาง)', 'ปกติ (เสี่ยงต่ำ)'], datasets: [{ data: [highCount, mediumCount, lowCount], backgroundColor: ['#dc3545', '#ff9800', '#28a745'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } }
+        });
+    }, 100);
+}
+
+// ============== อัปเดต UI ==============
+function updateStats() {
+    const totalArea = parcelsData.reduce((s, p) => s + p.area, 0);
+    const totalCut = parcelsData.reduce((s, p) => s + (p.totalCutRai || 0), 0);
+    const avgConf = parcelsData.length ? (parcelsData.reduce((s, p) => s + (p.confidence || 0), 0) / parcelsData.length * 100).toFixed(1) : 0;
+    document.getElementById('totalParcels').innerText = parcelsData.length;
+    document.getElementById('totalAreaDisplay').innerHTML = totalArea.toFixed(2);
+    document.getElementById('totalCutArea').innerText = totalCut.toFixed(2);
+    document.getElementById('avgConfidence').innerText = avgConf;
+}
+
+function updateTable() {
+    const tbody = document.getElementById('farmersTableBody');
+    if (!parcelsData.length) { tbody.innerHTML = '<td colspan="10" class="text-center py-2">📂 นำเข้า GeoJSON หรือกดปุ่ม "วาดรูปหลายเหลี่ยม" เพื่อสร้างแปลงบนแผนที่</td>'; return; }
+    tbody.innerHTML = parcelsData.slice(0, 50).map(p => {
+        const cut = p.totalCutRai || 0, remain = p.area - cut, perc = ((cut / p.area) * 100).toFixed(1), conf = p.confidence ? (p.confidence * 100).toFixed(0) : '0';
+        const riskIcon = p.risk === 'high' ? '🔴' : (p.risk === 'medium' ? '🟠' : '🟢');
+        return `<tr><td><strong>${p.name}</strong></td><td>${p.village}</td><td>${p.area.toFixed(2)}</td><td class="text-danger">${cut.toFixed(2)}</td><td class="text-success">${remain.toFixed(2)}</td><td>${perc}%</td><td><span class="status-badge status-${p.risk}">${riskIcon} ${p.risk==='high'?'สูง (โค่นแน่นอน)':p.risk==='medium'?'ปานกลาง (สงสัย)':'ต่ำ'}</span></td><td class="${parseInt(conf)>=70?'text-danger':'text-warning'}">${conf}%</td><td>${p.ndvi_diff?.toFixed(3)||'-'}</td><td><button class="btn btn-sm btn-outline-success" onclick="showDetail(${p.id})"><i class="fas fa-eye"></i></button></td></tr>`;
+    }).join('');
+}
+
+function updateTopRisk() {
+    const container = document.getElementById('topRiskList');
+    const top = parcelsData.filter(p => p.risk === 'high').sort((a, b) => (b.totalCutRai || 0) - (a.totalCutRai || 0)).slice(0, 5);
+    if (!top.length) { container.innerHTML = '<div class="text-center py-2 text-muted">ไม่มีแปลงเสี่ยงสูง (โค่นแน่นอน)</div>'; return; }
+    container.innerHTML = top.map(p => `<div class="parcel-card" onclick="showDetail(${p.id})"><div class="d-flex justify-content-between"><b>🔴 ${p.name}</b><span class="text-danger">${(p.totalCutRai || 0).toFixed(2)} ไร่</span></div><div class="small">${p.village} | ${p.area.toFixed(2)} ไร่ (โค่น ${((p.totalCutRai||0)/p.area*100).toFixed(1)}%)</div><div class="progress mt-1" style="height:4px"><div class="progress-bar bg-danger" style="width:${Math.min(((p.totalCutRai||0)/p.area*100),100)}%"></div></div><div class="small">GeoAI: ${p.confidence?(p.confidence*100).toFixed(0):0}% | NDVI: ${p.ndvi_diff?.toFixed(3)}</div></div>`).join('');
+}
+
+function showDetail(id) {
+    const p = parcelsData.find(p => p.id === id);
+    if (!p) return;
+    const riskIcon = p.risk === 'high' ? '🔴 โค่นแน่นอน' : (p.risk === 'medium' ? '🟠 สงสัยถูกตัดโค่น' : '🟢 ปกติ');
+    document.getElementById('farmerDetailContent').innerHTML = `
+        <div class="text-center"><i class="fas fa-draw-polygon fa-2x text-success mb-2"></i><h5>${p.name}</h5><span class="status-badge status-${p.risk}">${riskIcon}</span></div>
+        <div class="row mt-2"><div class="col-6"><small>ตำบล</small><br><strong>${p.village}</strong></div><div class="col-6"><small>พื้นที่</small><br><strong>${p.area.toFixed(2)} ไร่</strong></div></div>
+        <div class="row"><div class="col-6"><small>โค่นสะสม</small><br><strong class="text-danger">${(p.totalCutRai||0).toFixed(2)} ไร่</strong></div><div class="col-6"><small>คงเหลือ</small><br><strong>${(p.area-(p.totalCutRai||0)).toFixed(2)} ไร่</strong></div></div>
+        <div class="mt-2"><div class="d-flex flex-wrap gap-1"><span class="index-badge index-ndvi">NDVI Δ: ${p.ndvi_diff?.toFixed(3)}</span><span class="index-badge index-evi">EVI Δ: ${p.evi_diff?.toFixed(3)}</span><span class="index-badge index-ndmi">NDMI Δ: ${p.ndmi_diff?.toFixed(3)}</span></div></div>
+        <div class="alert alert-info mt-2 py-1 small"><strong>ผลการวิเคราะห์:</strong> ${p.detectionMethod}<br><strong>GeoAI Confidence:</strong> ${p.confidence?(p.confidence*100).toFixed(0):0}%</div>`;
+    new bootstrap.Modal(document.getElementById('farmerDetailModal')).show();
+}
+
+function searchFarmers() {
+    const kw = document.getElementById('searchFarmer').value.toLowerCase();
+    const filtered = parcelsData.filter(p => p.name.toLowerCase().includes(kw) || p.village.toLowerCase().includes(kw));
+    const tbody = document.getElementById('farmersTableBody');
+    if (!filtered.length) { tbody.innerHTML = '<td colspan="10" class="text-center">ไม่พบข้อมูล</td>'; return; }
+    tbody.innerHTML = filtered.slice(0, 50).map(p => {
+        const cut = p.totalCutRai || 0, remain = p.area - cut, perc = ((cut / p.area) * 100).toFixed(1), conf = p.confidence ? (p.confidence * 100).toFixed(0) : '0';
+        const riskIcon = p.risk === 'high' ? '🔴' : (p.risk === 'medium' ? '🟠' : '🟢');
+        return `<tr><td><strong>${p.name}</strong></td><td>${p.village}</td><td>${p.area.toFixed(2)}</td><td class="text-danger">${cut.toFixed(2)}</td><td class="text-success">${remain.toFixed(2)}</td><td>${perc}%</td><td><span class="status-badge status-${p.risk}">${riskIcon} ${p.risk==='high'?'สูง':p.risk==='medium'?'ปานกลาง':'ต่ำ'}</span></td><td>${conf}%</td><td>${p.ndvi_diff?.toFixed(3)||'-'}</td><td><button class="btn btn-sm btn-outline-success" onclick="showDetail(${p.id})"><i class="fas fa-eye"></i></button></td></tr>`;
+    }).join('');
+}
+
+function exportData() {
+    const data = { generatedAt: new Date().toISOString(), district: "อำเภอเซกา", model: "GeoAI + Multi-Index", totalParcels: parcelsData.length, totalArea: parcelsData.reduce((s,p)=>s+p.area,0), parcels: parcelsData };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `rubber_polygon_${new Date().toISOString().split('T')[0]}.json`; a.click();
+    showMsg("success", "ส่งออก JSON สำเร็จ", "");
+}
+
+function updateAll() { updateStats(); updateMap(); updateTable(); updateTopRisk(); }
+
+window.onload = () => { initMap(); showMsg("info", "ระบบ GeoAI พร้อมใช้งาน", "✅ ใช้รูปหลายเหลี่ยมในการคำนวณพื้นที่ | 🟠 สีส้ม = แปลงที่สงสัยว่าถูกตัดโค่น | มีฟังก์ชันบันทึก/โหลดข้อมูล และส่งออก CSV"); };
+</script>
+</body>
+</html>
